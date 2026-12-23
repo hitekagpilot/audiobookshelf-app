@@ -1,0 +1,104 @@
+/*
+ * Android TV / 10-foot UI styles.
+ *
+ * Applied only when `body.tv-mode` is present (set by plugins/tv.client.js on
+ * Android TV). Goal: make the app comfortable to use from across the room with
+ * a D-pad remote — clear focus indicators, larger text, generous hit targets.
+ *
+ * Colors use the app's theme variables so TV mode works with every theme.
+ */
+
+/* ---------- Focus indicator ---------- */
+/* A bright, high-contrast ring with a soft glow so it reads from a distance
+   on every theme (dark, black, light). */
+body.tv-mode *:focus,
+body.tv-mode *:focus-visible {
+  outline: 3px solid #1ad691 !important;
+  outline-offset: 3px !important;
+  border-radius: 6px;
+  box-shadow:
+    0 0 0 6px rgba(26, 214, 145, 0.35),
+    0 0 18px rgba(26, 214, 145, 0.55) !important;
+  position: relative;
+  z-index: 5;
+}
+
+/* Remove the default focus ring on elements that already draw their own. */
+body.tv-mode .no-tv-focus-ring:focus,
+body.tv-mode .no-tv-focus-ring:focus-visible {
+  outline: none !important;
+  box-shadow: none !important;
+}
+
+/* ---------- 10-foot typography & spacing ---------- */
+body.tv-mode {
+  font-size: 18px;
+}
+
+/* Larger, more legible headings and nav text. */
+body.tv-mode h1 {
+  font-size: 2rem;
+}
+body.tv-mode h2 {
+  font-size: 1.5rem;
+}
+body.tv-mode h3 {
+  font-size: 1.25rem;
+}
+
+/* Enlarge common interactive elements for D-pad use. */
+body.tv-mode button,
+body.tv-mode .ui-btn,
+body.tv-mode [role='button'] {
+  min-height: 44px;
+  min-width: 44px;
+}
+
+/* App bar: taller + larger icons for TV. */
+body.tv-mode #appbar {
+  height: 4.5rem;
+}
+body.tv-mode #appbar .material-symbols {
+  font-size: 1.75rem;
+}
+
+/* Bottom nav (bookshelf) larger tap targets. */
+body.tv-mode #bookshelf-navbar a {
+  font-size: 1.1rem;
+  min-height: 3rem;
+}
+
+/* ---------- Bookshelf: wrap rows into a grid on TV ---------- */
+/* The mobile bookshelf is horizontal-scroll rows; on a TV a wrapping grid that
+   fits the screen reads much better and plays nicely with D-pad focus moves. */
+body.tv-mode .main-content {
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+
+body.tv-mode #bookshelf-wrapper .overflow-x-auto {
+  flex-wrap: wrap !important;
+  overflow-x: visible !important;
+  justify-content: flex-start;
+  row-gap: 1rem;
+}
+
+/* Slightly larger cards on TV. */
+body.tv-mode .bookcard,
+body.tv-mode [id^='book-card-'] {
+  transform-origin: top left;
+}
+
+/* ---------- Side drawer ---------- */
+body.tv-mode .fixed.top-0 button,
+body.tv-mode .fixed.top-0 a {
+  min-height: 48px;
+}
+
+/* Respect reduced-motion preferences. */
+@media (prefers-reduced-motion: reduce) {
+  body.tv-mode * {
+    transition: none !important;
+    animation: none !important;
+  }
+}
