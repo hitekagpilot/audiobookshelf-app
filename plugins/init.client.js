@@ -332,6 +332,18 @@ export default ({ store, app }, inject) => {
   App.addListener('appUrlOpen', (data) => {
     eventBus.$emit('url-open', data.url)
   })
+
+  // D-pad: after each route change, move focus to the first focusable element.
+  // Without this, focus resets to <body> after navigating and the first arrow
+  // press does nothing. On a TV that's dead time before the user can act.
+  if (app.router && Capacitor.getPlatform() === 'android') {
+    app.router.afterEach(() => {
+      app.$nextTick(() => {
+        const first = document.querySelector('a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])')
+        if (first && document.activeElement !== first) first.focus()
+      })
+    })
+  }
 }
 
 export { encode, decode }
