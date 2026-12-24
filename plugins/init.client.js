@@ -338,10 +338,13 @@ export default ({ store, app }, inject) => {
   // press does nothing. On a TV that's dead time before the user can act.
   if (app.router && Capacitor.getPlatform() === 'android') {
     app.router.afterEach(() => {
-      app.$nextTick(() => {
+      // Plain task: DOM work must not block navigation, and the Vue instance may
+      // not be resolvable inside this callback. A timeout also lets the new page
+      // finish rendering before we probe for focusables.
+      setTimeout(() => {
         const first = document.querySelector('a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])')
-        if (first && document.activeElement !== first) first.focus()
-      })
+        if (first) first.focus()
+      }, 0)
     })
   }
 }
