@@ -4,6 +4,15 @@ plugins {
   id 'kotlin-kapt'
 }
 
+// Keep the whole app module on a single JDK 21 toolchain so javac, Kotlin and
+// kapt agree. @capacitor/android 7.x pins sourceCompatibility to Java 21, so the
+// app module must match (see the generated capacitor.build.gradle too).
+java {
+  toolchain {
+    languageVersion = JavaLanguageVersion.of(21)
+  }
+}
+
 kotlin {
   kotlinDaemonJvmArgs = [
     "-Dfile.encoding=UTF-8",
@@ -19,7 +28,6 @@ kotlin {
     "--add-opens=jdk.compiler/com.sun.tools.javac.util=ALL-UNNAMED"
   ]
 
-  jvmToolchain(17)
 }
 
 android {
@@ -30,6 +38,14 @@ android {
   }
   kotlinOptions {
     freeCompilerArgs = ['-Xjvm-default=all']
+    jvmTarget = '21'
+  }
+  // Capacitor 7.2 (@capacitor/android) pins sourceCompatibility/targetCompatibility
+  // to Java 21; the app module must match so Java and Kotlin agree (the Kotlin
+  // plugin fails the build on a mismatch).
+  compileOptions {
+    sourceCompatibility JavaVersion.VERSION_21
+    targetCompatibility JavaVersion.VERSION_21
   }
   compileSdk rootProject.ext.compileSdkVersion
   defaultConfig {
