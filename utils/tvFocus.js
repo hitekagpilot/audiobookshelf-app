@@ -53,12 +53,14 @@ export function detectAndroidTV() {
   const ua = navigator.userAgent || ''
   if (!/Android/i.test(ua)) return false
 
-  // Explicit TV user-agent markers (Google TV, Android TV, Chromecast, shields, etc.)
-  if (/Android.*(TV|SmartTV|GoogleTV|Chromecast|LENOVO|SHIELD|AFT)/i.test(ua)) return true
+  // Explicit TV user-agent markers (Google TV, Android TV, Chromecast, shields, Onn, etc.)
+  if (/Android.*(TV|SmartTV|GoogleTV|Chromecast|LENOVO|SHIELD|AFT|Onn)/i.test(ua)) return true
 
-  // No touch screen on an Android device => almost certainly a TV / set-top box.
-  const hasTouch = 'ontouchstart' in window || (navigator.maxTouchPoints || 0) > 0
-  if (!hasTouch) return true
+  // A touchscreen Android device is a phone/tablet; a TV/streamer reports 0 touch
+  // points. Use maxTouchPoints as the signal — NOT `ontouchstart in window`:
+  // Capacitor's WebView exposes ontouchstart on non-touch devices, which falsely
+  // flagged the Onn 4K Pro (maxTouchPoints=0) as a phone and left D-pad nav dead.
+  if ((navigator.maxTouchPoints || 0) === 0) return true
 
   return false
 }
@@ -102,6 +104,13 @@ export class TVFocusManager {
       if (node.getAttribute && node.getAttribute('aria-hidden') === 'true') return false
       node = node.parentElement
     }
+
+    // The side drawer is "closed" by sliding it right with translate-x-64, which
+    // leaves its links on-screen on a TV-sized viewport. Treat anything inside a
+    // drawer that is not currently shown as invisible.
+    const drawer = el.closest && el.closest('#side-drawer, [data-tv-drawer]')
+    if (drawer && drawer.getAttribute('data-tv-open') !== 'true') return false
+
     return true
   }
 
@@ -127,48 +136,56 @@ export class TVFocusManager {
     if (!candidates.length) return null
 
     const cur = currentEl.getBoundingClientRect()
-    const curCx = cur.left + cur.width / 2
-    const curCy = cur.top + cur.height / 2
+    // A candidate must begin beyond the current element's far edge (within a few
+    // px of tolerance for borders/rounding). Strict edges prevent ping-pong
+    // between elements that merely overlap.
+    const TOL = 4
 
     let best = null
     let bestScore = Infinity
 
     for (const el of candidates) {
       const r = el.getBoundingClientRect()
-      const cx = r.left + r.width / 2
-      const cy = r.top + r.height / 2
-      const dx = cx - curCx
-      const dy = cy - curCy
 
+      // Edge-based geometry: a candidate is "in direction" if it lies past the
+      // current element's edge, and "aligned" to the degree the two rectangles
+      // overlap on the perpendicular axis. Center-to-center distance breaks down
+      // for wide buttons (e.g. a full-width Stream button).
       let inDirection = false
       let primary = 0
-      let secondary = 0
+      let overlap = 0
+      let gap = 0
       switch (direction) {
         case 'right':
-          inDirection = dx > 0
-          primary = dx
-          secondary = Math.abs(dy)
+          inDirection = r.left >= cur.right - TOL
+          primary = Math.max(0, r.left - cur.right)
+          overlap = Math.min(cur.bottom, r.bottom) - Math.max(cur.top, r.top)
+          gap = Math.abs(r.top + r.height / 2 - (cur.top + cur.height / 2))
           break
         case 'left':
-          inDirection = dx < 0
-          primary = -dx
-          secondary = Math.abs(dy)
+          inDirection = r.right <= cur.left + TOL
+          primary = Math.max(0, cur.left - r.right)
+          overlap = Math.min(cur.bottom, r.bottom) - Math.max(cur.top, r.top)
+          gap = Math.abs(r.top + r.height / 2 - (cur.top + cur.height / 2))
           break
         case 'down':
-          inDirection = dy > 0
-          primary = dy
-          secondary = Math.abs(dx)
+          inDirection = r.top >= cur.bottom - TOL
+          primary = Math.max(0, r.top - cur.bottom)
+          overlap = Math.min(cur.right, r.right) - Math.max(cur.left, r.left)
+          gap = Math.abs(r.left + r.width / 2 - (cur.left + cur.width / 2))
           break
         case 'up':
-          inDirection = dy < 0
-          primary = -dy
-          secondary = Math.abs(dx)
+          inDirection = r.bottom <= cur.top + TOL
+          primary = Math.max(0, cur.top - r.bottom)
+          overlap = Math.min(cur.right, r.right) - Math.max(cur.left, r.left)
+          gap = Math.abs(r.left + r.width / 2 - (cur.left + cur.width / 2))
           break
       }
       if (!inDirection) continue
 
-      // Penalize the perpendicular axis so we prefer aligned targets.
-      const score = primary + secondary * 1.5
+      // Overlapping candidates are strongly preferred; non-overlapping ones are
+      // penalized by how far off-axis they are.
+      const score = overlap > 0 ? primary : primary + 2000 + gap * 2
       if (score < bestScore) {
         bestScore = score
         best = el
