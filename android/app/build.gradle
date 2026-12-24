@@ -64,6 +64,18 @@ android {
       ignoreAssetsPattern '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
     }
   }
+  // Release signing. The keystore is committed to the repo so anyone building
+  // from source can produce a playable APK; the password is embedded here.
+  // Do not reuse this keystore for a production Play Store release — generate a
+  // new one and update the values (or move them to a keystore.properties file).
+  signingConfigs {
+    release {
+      storeFile file('audiobookshelf-release.keystore')
+      storePassword 'audiobookshelf'
+      keyAlias 'audiobookshelf'
+      keyPassword 'audiobookshelf'
+    }
+  }
   buildTypes {
     debug {
       applicationIdSuffix ".debug"
@@ -74,6 +86,7 @@ android {
     release {
       minifyEnabled false
       proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
+      signingConfig signingConfigs.release
     }
   }
 }

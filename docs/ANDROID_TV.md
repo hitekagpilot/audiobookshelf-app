@@ -55,9 +55,10 @@ enter text.
 
 ## Building the APK
 
-Building requires an Android toolchain: **JDK 17**, **Android SDK** (platform 36,
-build-tools), and the Gradle wrapper (Gradle 8.11.1, downloaded automatically).
-This repo does not bundle the SDK.
+Building requires an Android toolchain: **JDK 21** (@capacitor/android 7.x pins
+Java 21; a newer JDK fails with an IC mismatch), **Android SDK** (platform 34+
+with build-tools), and the Gradle wrapper (Gradle 8.11, downloaded
+automatically). This repo does not bundle the SDK.
 
 ### Option A — Android Studio (easiest)
 
@@ -79,12 +80,21 @@ npm run sync
 # Note: on Node 17+ you may need:
 #   NODE_OPTIONS=--openssl-legacy-provider npm run sync
 
-# 3. Build the debug APK
+# 3. Build the debug APK (JDK 21 is required — @capacitor/android 7.x pins Java 21)
+export JAVA_HOME=/path/to/jdk21            # e.g. /home/<user>/android-toolchain/jdk21
+export ANDROID_HOME=/path/to/android-sdk   # e.g. /home/<user>/android-toolchain/android-sdk
 cd android
 ./gradlew assembleDebug
 
 # The APK is at:
 #   android/app/build/outputs/apk/debug/app-debug.apk
+
+# For a signed standalone APK:
+./gradlew assembleRelease
+# The APK is at:
+#   android/app/build/outputs/apk/release/app-release.apk
+# Sign the release build with the keystore configured in
+# android/app/build.gradle (audiobookshelf-release.keystore).
 ```
 
 > `npm run sync` runs `nuxt generate && npx cap sync`. `cap sync` copies the static

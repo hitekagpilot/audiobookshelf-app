@@ -71,6 +71,11 @@ typings/
 # Nuxt generate
 dist
 
+# Android
+*.keystore
+!debug.keystore.example
+keystore.properties
+
 # vuepress build output
 .vuepress/dist
 
