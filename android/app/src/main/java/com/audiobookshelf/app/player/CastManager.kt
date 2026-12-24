@@ -32,7 +32,7 @@ class CastManager constructor(val mainActivity:Activity) {
 
     // The framework's own selector, which carries the receiver id this app is configured with -
     // building one by hand here would ask about a different receiver than the one being cast to
-    val selector = getContext().mergedSelector ?: return false
+    val selector = getContext()?.mergedSelector ?: return false
 
     return getMediaRouter()?.isRouteAvailable(
       selector,
@@ -43,7 +43,7 @@ class CastManager constructor(val mainActivity:Activity) {
 
   /** Drops what this manager registered for the activity, which does not outlive it. */
   fun detach() {
-    castStateListener?.let { getContext().removeCastStateListener(it) }
+    castStateListener?.let { getContext()?.removeCastStateListener(it) }
     castStateListener = null
   }
 
@@ -123,16 +123,15 @@ class CastManager constructor(val mainActivity:Activity) {
   }
 
   fun endSession(stopCasting: Boolean, pluginCall: PluginCall?) {
-
-    getSessionManager()!!.addSessionManagerListener(object : SessionListener() {
+    val sessionManager = getSessionManager() ?: run { pluginCall?.resolve(); return }
+    sessionManager.addSessionManagerListener(object : SessionListener() {
       override fun onSessionEnded(castSession: CastSession, error: Int) {
-        getSessionManager()!!.removeSessionManagerListener(this, CastSession::class.java)
+        getSessionManager()?.removeSessionManagerListener(this, CastSession::class.java)
         Log.d(tag, "CAST END SESSION")
         pluginCall?.resolve()
       }
     }, CastSession::class.java)
-    getSessionManager()!!.endCurrentSession(stopCasting)
-
+    sessionManager.endCurrentSession(stopCasting)
   }
 
   open class SessionListener : SessionManagerListener<CastSession> {
@@ -152,15 +151,18 @@ class CastManager constructor(val mainActivity:Activity) {
     // availability hung entirely on the media router callback below - which does not always fire
     val stateListener = CastStateListener { state -> connListener.onReceiverAvailableUpdate(isReceiverAvailable(state)) }
     castStateListener = stateListener
-    getContext().addCastStateListener(stateListener)
-    connListener.onReceiverAvailableUpdate(isReceiverAvailable(getContext().castState))
+    val castContext = getContext()
+    castContext?.addCastStateListener(stateListener)
+    connListener.onReceiverAvailableUpdate(
+      isReceiverAvailable(castContext?.castState ?: CastState.NO_DEVICES_AVAILABLE)
+    )
 
     val callback = object : ScanCallback() {
       override fun onRouteUpdate(routes: List<MediaRouter.RouteInfo>?) {
-        Log.d(tag, "CAST On ROUTE UPDATED ${routes?.size} | ${getContext().castState}")
+        Log.d(tag, "CAST On ROUTE UPDATED ${routes?.size} | ${getContext()?.castState}")
         // if the routes have changed, we may have an available device
         // If there is at least one device available
-        if (getContext().castState != CastState.NO_DEVICES_AVAILABLE) {
+        if (getContext()?.castState != CastState.NO_DEVICES_AVAILABLE) {
           routes?.forEach { Log.d(tag, "CAST ROUTE ${it.description} | ${it.deviceType} | ${it.isBluetooth} | ${it.name}") }
 
           // Stop the scan
@@ -337,12 +339,19 @@ class CastManager constructor(val mainActivity:Activity) {
     }
   }
 
-  private fun getContext(): CastContext {
-    return CastContext.getSharedInstance(mainActivity)
+  private fun getContext(): CastContext? {
+    // CastContext.getSharedInstance throws when the Cast dynamite module is missing on this
+    // device (e.g. a TV without the Cast framework). Callers must tolerate a null result.
+    return try {
+      CastContext.getSharedInstance(mainActivity)
+    } catch (e: Throwable) {
+      Log.w(tag, "getContext: cast framework unavailable", e)
+      null
+    }
   }
 
   private fun getSessionManager(): SessionManager? {
-    return getContext().sessionManager
+    return getContext()?.sessionManager
   }
 
   private fun getMediaRouter(): MediaRouter? {

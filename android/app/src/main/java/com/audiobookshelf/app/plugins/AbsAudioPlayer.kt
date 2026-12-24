@@ -205,7 +205,17 @@ class AbsAudioPlayer : Plugin() {
     }
 
     castManager = CastManager(mainActivity)
-    castManager?.startRouteScan(connListener)
+    // Google Play Services can be present while the Cast routing module is not (many TV boxes
+    // ship Play Services without it), and CastContext.getSharedInstance then throws
+    // ModuleUnavailableException. Cast is optional here, so a failure must not abort init.
+    try {
+      castManager?.startRouteScan(connListener)
+    } catch (e: Throwable) {
+      Log.w(tag, "initCastManager: cast unavailable, continuing without Cast support", e)
+      isCastAvailable = false
+      castManager = null
+      emit("onCastAvailableUpdate", false)
+    }
   }
 
   @PluginMethod
