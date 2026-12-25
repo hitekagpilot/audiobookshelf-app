@@ -118,6 +118,11 @@ class PlayerNotificationService : MediaBrowserServiceCompat() {
   private var channelId = "audiobookshelf_channel"
   private var channelName = "Audiobookshelf Channel"
 
+  // Display wake lock: Android TV sends an HDMI-CEC standby to the TV when the screen
+  // sleeps, which powers the TV off and kills the audio path even while playback
+  // continues. Holding the screen open during playback prevents the standby broadcast.
+  private var displayWakeLock: PowerManager.WakeLock? = null
+
   var currentPlaybackSession: PlaybackSession? = null
   private var initialPlaybackRate: Float? = null
 
@@ -167,8 +172,32 @@ class PlayerNotificationService : MediaBrowserServiceCompat() {
   override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
     isStarted = true
     Log.d(tag, "onStartCommand $startId")
-
     return START_STICKY
+  }
+
+  // Hold the screen open while a book is playing so Android TV does not send an
+  // HDMI-CEC standby to the TV, which would power the TV off and kill the audio.
+  internal fun acquireDisplayWakeLock() {
+    if (displayWakeLock?.isHeld == true) return
+    try {
+      val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
+      displayWakeLock = pm.newWakeLock(PowerManager.SCREEN_BRIGHT_WAKE_LOCK or PowerManager.ACQUIRE_CAUSES_WAKEUP, "audiobookshelf:display")
+      displayWakeLock?.acquire()
+      Log.d(tag, "acquired display wake lock")
+    } catch (error: Exception) {
+      Log.e(tag, "Error acquiring display wake lock $error")
+    }
+  }
+
+  internal fun releaseDisplayWakeLock() {
+    if (displayWakeLock?.isHeld == true) {
+      try {
+        displayWakeLock?.release()
+        Log.d(tag, "released display wake lock")
+      } catch (error: Exception) {
+        Log.e(tag, "Error releasing display wake lock $error")
+      }
+    }
   }
 
   @Deprecated("Deprecated in Java")
@@ -207,6 +236,7 @@ class PlayerNotificationService : MediaBrowserServiceCompat() {
     mediaSession.release()
     mediaProgressSyncer.reset()
     metadataScope.cancel()
+    releaseDisplayWakeLock()
 
     super.onDestroy()
   }
@@ -402,7 +432,11 @@ class PlayerNotificationService : MediaBrowserServiceCompat() {
                     .setSeekBackIncrementMs(deviceSettings.jumpBackwardsTimeMs)
                     .setSeekForwardIncrementMs(deviceSettings.jumpForwardTimeMs)
                     .build()
-    mPlayer.setHandleAudioBecomingNoisy(true)
+    // ACTION_AUDIO_BECOMING_NOISY is meant for headphones being unplugged. On Android TV the
+    // HDMI audio sink is torn down when the TV enters standby, which fires the same broadcast
+    // and would pause playback the moment the screen turns off. Skip it on TV devices.
+    val isTv = packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_LEANBACK)
+    mPlayer.setHandleAudioBecomingNoisy(!isTv)
     mPlayer.addListener(PlayerListener(this))
     val audioAttributes: AudioAttributes =
             AudioAttributes.Builder()

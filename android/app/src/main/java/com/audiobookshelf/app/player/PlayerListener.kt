@@ -61,6 +61,7 @@ class PlayerListener(var playerNotificationService:PlayerNotificationService) : 
 
     if (isPlaying) {
       Log.d(tag, "SeekBackTime: Player is playing")
+      playerNotificationService.acquireDisplayWakeLock()
       if (lastPauseTime > 0 && DeviceManager.deviceData.deviceSettings?.disableAutoRewind != true) {
         Log.d(tag, "SeekBackTime: playing started now set seek back time $lastPauseTime")
         var seekBackTime = calcPauseSeekBackTime()
@@ -92,6 +93,7 @@ class PlayerListener(var playerNotificationService:PlayerNotificationService) : 
     } else {
       Log.d(tag, "SeekBackTime: Player not playing set last pause time | playbackState=${player.playbackState}")
       lastPauseTime = System.currentTimeMillis()
+      playerNotificationService.releaseDisplayWakeLock()
     }
 
     // Start/stop progress sync interval
